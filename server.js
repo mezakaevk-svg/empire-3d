@@ -530,7 +530,7 @@ app.get("/api/city/:id", getPlayer, async (req, res, next) => {
     const searchTerm = String(req.params.id || "").trim().replace(/^@/, "");
     const player = (
       await pool.query(
-        /^\\d+$/.test(searchTerm)
+        /^\d+$/.test(searchTerm)
           ? `SELECT telegram_id, username, first_name FROM players WHERE telegram_id = $1`
           : `SELECT telegram_id, username, first_name FROM players WHERE LOWER(username) = LOWER($1)`,
         [searchTerm]
