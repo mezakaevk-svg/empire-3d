@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#08111f">
   <title>EMPIRE 3D</title>
-  <link rel="stylesheet" href="/style.css?v=3">
+  <link rel="stylesheet" href="/style.css?v=4">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
@@ -42,7 +42,12 @@
           <h2>Города игроков</h2>
           <p>Введи Telegram ID игрока, чтобы посмотреть его публичный город.</p>
           <div class="lookup-row"><input id="player-id" type="text" inputmode="text" placeholder="@username или Telegram ID" autocomplete="off"><button id="find-player" type="button">Найти</button></div>
-          <div id="social-result" class="inline-result">Введи @username или Telegram ID. Игрок должен хотя бы раз открыть игру.</div><div class="section-title leaderboard-title">🏆 РЕЙТИНГ ИМПЕРИЙ</div><div id="leaderboard" class="leaderboard"><div class="inline-result">Загружаем рейтинг…</div></div>
+          <div id="social-result" class="inline-result">Введи @username или Telegram ID. Игрок должен хотя бы раз открыть игру.</div>
+          <div class="section-title friends-title">👥 ЗАЯВКИ В ДРУЗЬЯ</div>
+          <div id="friend-requests" class="friend-list"><div class="inline-result">Загружаем заявки…</div></div>
+          <div class="section-title friends-title">🤝 МОИ ДРУЗЬЯ</div>
+          <div id="friends-list" class="friend-list"><div class="inline-result">Загружаем друзей…</div></div>
+          <div class="section-title leaderboard-title">🏆 РЕЙТИНГ ИМПЕРИЙ</div><div id="leaderboard" class="leaderboard"><div class="inline-result">Загружаем рейтинг…</div></div>
         </div>
       </section>
       <section class="app-view" id="view-profile" hidden>
@@ -68,6 +73,6 @@
     </nav>
     <div id="toast" role="status"></div>
   </div>
-  <script type="module" src="/app.js?v=3"></script>
+  <script type="module" src="/app.js?v=4"></script>
 </body>
 </html>
