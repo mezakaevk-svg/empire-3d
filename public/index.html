@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#08111f">
   <title>EMPIRE 3D</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=3">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
@@ -41,7 +41,7 @@
           <div class="panel-icon">🌐</div>
           <h2>Города игроков</h2>
           <p>Введи Telegram ID игрока, чтобы посмотреть его публичный город.</p>
-          <div class="lookup-row"><input id="player-id" type="text" inputmode="numeric" placeholder="@username или Telegram ID" autocomplete="off"><button id="find-player" type="button">Найти</button></div>
+          <div class="lookup-row"><input id="player-id" type="text" inputmode="text" placeholder="@username или Telegram ID" autocomplete="off"><button id="find-player" type="button">Найти</button></div>
           <div id="social-result" class="inline-result">Введи @username или Telegram ID. Игрок должен хотя бы раз открыть игру.</div><div class="section-title leaderboard-title">🏆 РЕЙТИНГ ИМПЕРИЙ</div><div id="leaderboard" class="leaderboard"><div class="inline-result">Загружаем рейтинг…</div></div>
         </div>
       </section>
