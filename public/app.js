@@ -58,6 +58,7 @@ function renderStats() {
   $("balance").textContent = money(state.balance);
   $("income").textContent = money(state.incomePerSecond);
   $("tap-power").textContent = `+${money(state.clickPower)}`;
+  updateProfile();
 }
 
 function render() {
