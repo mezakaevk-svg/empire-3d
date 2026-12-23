@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#08111f">
+  <title>EMPIRE 3D</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div><div class="brand">EMPIRE <span>3D</span></div><div class="sub">ПОСТРОЙ СВОЮ ИМПЕРИЮ</div></div>
+      <div class="level">УРОВЕНЬ <b>1</b></div>
+    </header>
+    <section class="stats">
+      <div class="stat"><small>БАЛАНС</small><strong id="balance">1 000</strong><em>монет</em></div>
+      <div class="stat"><small>ДОХОД</small><strong id="income">0</strong><em>в секунду</em></div>
+    </section>
+    <main>
+      <div class="city-heading"><span>ТВОЙ ГОРОД</span><span class="live">● LIVE</span></div>
+      <div id="scene-wrap"><div id="scene-loading">Загружаем город…</div><div class="hint">Проводи пальцем, чтобы вращать город</div></div>
+      <button id="tap" class="tap-button"><span>⚡</span> ДОБЫТЬ МОНЕТЫ <small id="tap-power">+1</small></button>
+      <section class="business">
+        <div class="section-title">ТВОИ ПРЕДПРИЯТИЯ</div>
+        <div id="buildings"></div>
+      </section>
+    </main>
+    <nav class="bottom-nav">
+      <button class="active">🏙️<small>Город</small></button>
+      <button id="nav-business">🏭<small>Бизнес</small></button>
+      <button id="nav-social">👥<small>Игроки</small></button>
+      <button id="nav-profile">👤<small>Профиль</small></button>
+    </nav>
+    <div id="toast" role="status"></div>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
