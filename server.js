@@ -624,7 +624,7 @@ app.get("/api/leaderboard", getPlayer, async (req, res, next) => {
       FROM players p
       LEFT JOIN player_buildings b ON b.telegram_id = p.telegram_id
       GROUP BY p.telegram_id
-      ORDER BY p.total_earned DESC, p.balance DESC, p.created_at ASC
+      ORDER BY p.total_earned DESC, p.balance DESC, p.telegram_id ASC
       LIMIT 50
     `);
     res.json({
