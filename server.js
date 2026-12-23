@@ -710,7 +710,7 @@ app.post("/api/friends/request", getPlayer, async (req, res, next) => {
       return res.status(400).json({ error: "Заявки в друзья доступны через Telegram-аккаунт." });
     }
     const targetId = String(req.body?.playerId || "").trim();
-    if (!/^\\d{5,20}$/.test(targetId)) {
+    if (!/^\d{5,20}$/.test(targetId)) {
       return res.status(400).json({ error: "Некорректный Telegram ID игрока." });
     }
     if (targetId === String(req.playerId)) {
@@ -770,7 +770,7 @@ app.post("/api/friends/:requestId/respond", getPlayer, async (req, res, next) =>
     }
     const requestId = String(req.params.requestId || "");
     const action = String(req.body?.action || "");
-    if (!/^\\d+$/.test(requestId) || !["accept", "reject"].includes(action)) {
+    if (!/^\d+$/.test(requestId) || !["accept", "reject"].includes(action)) {
       return res.status(400).json({ error: "Некорректное действие с заявкой." });
     }
 
@@ -794,7 +794,7 @@ app.delete("/api/friends/:friendId", getPlayer, async (req, res, next) => {
       return res.status(400).json({ error: "Управление друзьями доступно через Telegram-аккаунт." });
     }
     const friendId = String(req.params.friendId || "");
-    if (!/^\\d{5,20}$/.test(friendId)) {
+    if (!/^\d{5,20}$/.test(friendId)) {
       return res.status(400).json({ error: "Некорректный ID игрока." });
     }
     const result = await pool.query(`
