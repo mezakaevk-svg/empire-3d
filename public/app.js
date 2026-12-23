@@ -64,6 +64,7 @@ function render() {
   if (!state) return;
 
   renderStats();
+  updateProfile();
 
   const icons = {
     workshop: "🏭",
@@ -199,18 +200,73 @@ async function buy(key) {
 
 $("tap").addEventListener("click", tap);
 
-$("nav-business").addEventListener("click", () => {
-  document.querySelector(".business").scrollIntoView({
-    behavior: "smooth"
+let activeTab = "city";
+
+function updateProfile() {
+  if (!state) return;
+  const player = state.player || {};
+  $("profile-name").textContent = player.name || "Игрок";
+  $("profile-username").textContent = player.username ? "@" + player.username : "Telegram ID: " + (player.id || "—");
+  $("profile-avatar").textContent = (player.name || "И").trim().charAt(0).toUpperCase() || "👤";
+  $("profile-balance").textContent = money(state.balance);
+  $("profile-income").textContent = money(state.incomePerSecond);
+  $("profile-earned").textContent = money(state.totalEarned);
+  $("profile-buildings").textContent = (state.buildings || []).reduce((sum, b) => sum + Number(b.level || 0), 0);
+}
+
+function switchTab(tab) {
+  const allowed = ["city", "business", "social", "profile"];
+  if (!allowed.includes(tab)) return;
+  activeTab = tab;
+  document.querySelectorAll(".app-view").forEach(view => {
+    const selected = view.id === "view-" + tab;
+    view.hidden = !selected;
+    view.classList.toggle("active", selected);
   });
+  document.querySelectorAll(".bottom-nav button").forEach(button => {
+    button.classList.toggle("active", button.dataset.tab === tab);
+  });
+  if (tab === "profile") updateProfile();
+  const main = $("main-content");
+  if (main) main.scrollTop = 0;
+}
+
+document.querySelectorAll(".bottom-nav button[data-tab]").forEach(button => {
+  button.addEventListener("click", () => switchTab(button.dataset.tab));
+});
+document.querySelectorAll("[data-open-tab]").forEach(button => {
+  button.addEventListener("click", () => switchTab(button.dataset.openTab));
 });
 
-$("nav-social").addEventListener("click", () => {
-  toast("Социальный город появится в следующем обновлении");
-});
-
-$("nav-profile").addEventListener("click", () => {
-  toast("Профиль игрока появится в следующем обновлении");
+async function findPlayerCity() {
+  const input = $("player-id");
+  const result = $("social-result");
+  const id = input.value.trim();
+  if (!id) {
+    result.textContent = "Введи Telegram ID игрока.";
+    return;
+  }
+  if (!/^[0-9]+$/.test(id)) {
+    result.textContent = "Telegram ID должен содержать только цифры.";
+    return;
+  }
+  result.textContent = "Ищем город…";
+  $("find-player").disabled = true;
+  try {
+    const data = await api("/api/city/" + encodeURIComponent(id));
+    const total = (data.buildings || []).reduce((sum, b) => sum + Number(b.level || 0), 0);
+    result.textContent = (data.player?.name || "Игрок") + " · предприятий: " + total + ". Публичный просмотр 3D-города будет добавлен следующим этапом.";
+  } catch (e) {
+    result.textContent = e.message === "Внутренняя ошибка сервера"
+      ? "Не удалось загрузить город. Проверь подключение базы данных."
+      : e.message;
+  } finally {
+    $("find-player").disabled = false;
+  }
+}
+$("find-player").addEventListener("click", findPlayerCity);
+$("player-id").addEventListener("keydown", event => {
+  if (event.key === "Enter") findPlayerCity();
 });
 
 let scene;
