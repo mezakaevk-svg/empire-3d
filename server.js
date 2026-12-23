@@ -89,6 +89,23 @@ async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (telegram_id, request_id)
     );
+
+    CREATE TABLE IF NOT EXISTS friend_requests (
+      id BIGSERIAL PRIMARY KEY,
+      sender_id BIGINT NOT NULL REFERENCES players(telegram_id) ON DELETE CASCADE,
+      receiver_id BIGINT NOT NULL REFERENCES players(telegram_id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'rejected', 'removed')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      responded_at TIMESTAMPTZ,
+      CONSTRAINT friend_requests_no_self CHECK (sender_id <> receiver_id),
+      CONSTRAINT friend_requests_unique_pair UNIQUE (sender_id, receiver_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS friend_requests_receiver_status_idx
+      ON friend_requests(receiver_id, status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS friend_requests_sender_status_idx
+      ON friend_requests(sender_id, status, created_at DESC);
   `);
 
   tapTableReady = Promise.resolve();
@@ -638,6 +655,158 @@ app.get("/api/leaderboard", getPlayer, async (req, res, next) => {
         buildingCount: Number(p.building_count || 0)
       }))
     });
+  } catch (e) { next(e); }
+});
+
+// Друзья: заявки, принятие/отклонение и список друзей.
+app.get("/api/friends", getPlayer, async (req, res, next) => {
+  try {
+    if (!pool) return res.json({ friends: [], incoming: [], outgoing: [], demo: true });
+    await ensurePlayer(req);
+
+    const [friends, incoming, outgoing] = await Promise.all([
+      pool.query(`
+        SELECT p.telegram_id, p.username, p.first_name, p.total_earned
+        FROM friend_requests f
+        JOIN players p ON p.telegram_id = CASE
+          WHEN f.sender_id = $1 THEN f.receiver_id ELSE f.sender_id END
+        WHERE (f.sender_id = $1 OR f.receiver_id = $1)
+          AND f.status = 'accepted'
+        ORDER BY p.total_earned DESC, p.first_name ASC
+      `, [req.playerId]),
+      pool.query(`
+        SELECT f.id, f.created_at, p.telegram_id, p.username, p.first_name, p.total_earned
+        FROM friend_requests f
+        JOIN players p ON p.telegram_id = f.sender_id
+        WHERE f.receiver_id = $1 AND f.status = 'pending'
+        ORDER BY f.created_at DESC
+      `, [req.playerId]),
+      pool.query(`
+        SELECT f.id, f.created_at, p.telegram_id, p.username, p.first_name, p.total_earned
+        FROM friend_requests f
+        JOIN players p ON p.telegram_id = f.receiver_id
+        WHERE f.sender_id = $1 AND f.status = 'pending'
+        ORDER BY f.created_at DESC
+      `, [req.playerId])
+    ]);
+
+    const format = p => ({
+      id: String(p.telegram_id),
+      username: p.username || null,
+      name: p.first_name || "Игрок",
+      totalEarned: Number(p.total_earned || 0)
+    });
+    res.json({
+      friends: friends.rows.map(format),
+      incoming: incoming.rows.map(p => ({ requestId: String(p.id), createdAt: p.created_at, ...format(p) })),
+      outgoing: outgoing.rows.map(p => ({ requestId: String(p.id), createdAt: p.created_at, ...format(p) }))
+    });
+  } catch (e) { next(e); }
+});
+
+app.post("/api/friends/request", getPlayer, async (req, res, next) => {
+  try {
+    if (!pool || req.demoPlayer) {
+      return res.status(400).json({ error: "Заявки в друзья доступны через Telegram-аккаунт." });
+    }
+    const targetId = String(req.body?.playerId || "").trim();
+    if (!/^\\d{5,20}$/.test(targetId)) {
+      return res.status(400).json({ error: "Некорректный Telegram ID игрока." });
+    }
+    if (targetId === String(req.playerId)) {
+      return res.status(400).json({ error: "Нельзя добавить самого себя." });
+    }
+
+    await ensurePlayer(req);
+    const target = await pool.query(
+      "SELECT telegram_id FROM players WHERE telegram_id = $1",
+      [targetId]
+    );
+    if (!target.rowCount) {
+      return res.status(404).json({ error: "Игрок не найден. Он должен хотя бы раз открыть игру." });
+    }
+
+    const reverse = await pool.query(
+      "SELECT id, status FROM friend_requests WHERE sender_id = $1 AND receiver_id = $2",
+      [targetId, req.playerId]
+    );
+    if (reverse.rows[0]?.status === "pending") {
+      await pool.query(
+        "UPDATE friend_requests SET status = 'accepted', responded_at = NOW() WHERE id = $1",
+        [reverse.rows[0].id]
+      );
+      return res.json({ ok: true, message: "Заявка уже была от этого игрока — вы теперь друзья!" });
+    }
+    if (reverse.rows[0]?.status === "accepted") {
+      return res.status(409).json({ error: "Вы уже друзья." });
+    }
+
+    const existing = await pool.query(
+      "SELECT id, status FROM friend_requests WHERE sender_id = $1 AND receiver_id = $2",
+      [req.playerId, targetId]
+    );
+    if (existing.rows[0]?.status === "pending") {
+      return res.status(409).json({ error: "Заявка уже отправлена." });
+    }
+    if (existing.rows[0]?.status === "accepted") {
+      return res.status(409).json({ error: "Вы уже друзья." });
+    }
+
+    await pool.query(`
+      INSERT INTO friend_requests (sender_id, receiver_id, status, created_at, responded_at)
+      VALUES ($1, $2, 'pending', NOW(), NULL)
+      ON CONFLICT (sender_id, receiver_id)
+      DO UPDATE SET status = 'pending', created_at = NOW(), responded_at = NULL
+    `, [req.playerId, targetId]);
+
+    res.json({ ok: true, message: "Заявка в друзья отправлена!" });
+  } catch (e) { next(e); }
+});
+
+app.post("/api/friends/:requestId/respond", getPlayer, async (req, res, next) => {
+  try {
+    if (!pool || req.demoPlayer) {
+      return res.status(400).json({ error: "Заявки в друзья доступны через Telegram-аккаунт." });
+    }
+    const requestId = String(req.params.requestId || "");
+    const action = String(req.body?.action || "");
+    if (!/^\\d+$/.test(requestId) || !["accept", "reject"].includes(action)) {
+      return res.status(400).json({ error: "Некорректное действие с заявкой." });
+    }
+
+    const status = action === "accept" ? "accepted" : "rejected";
+    const updated = await pool.query(`
+      UPDATE friend_requests
+      SET status = $1, responded_at = NOW()
+      WHERE id = $2 AND receiver_id = $3 AND status = 'pending'
+      RETURNING id
+    `, [status, requestId, req.playerId]);
+    if (!updated.rowCount) {
+      return res.status(404).json({ error: "Заявка не найдена или уже обработана." });
+    }
+    res.json({ ok: true, message: action === "accept" ? "Теперь вы друзья!" : "Заявка отклонена." });
+  } catch (e) { next(e); }
+});
+
+app.delete("/api/friends/:friendId", getPlayer, async (req, res, next) => {
+  try {
+    if (!pool || req.demoPlayer) {
+      return res.status(400).json({ error: "Управление друзьями доступно через Telegram-аккаунт." });
+    }
+    const friendId = String(req.params.friendId || "");
+    if (!/^\\d{5,20}$/.test(friendId)) {
+      return res.status(400).json({ error: "Некорректный ID игрока." });
+    }
+    const result = await pool.query(`
+      UPDATE friend_requests
+      SET status = 'removed', responded_at = NOW()
+      WHERE status = 'accepted'
+        AND ((sender_id = $1 AND receiver_id = $2)
+          OR (sender_id = $2 AND receiver_id = $1))
+      RETURNING id
+    `, [req.playerId, friendId]);
+    if (!result.rowCount) return res.status(404).json({ error: "Этот игрок не найден в списке друзей." });
+    res.json({ ok: true, message: "Игрок удалён из друзей." });
   } catch (e) { next(e); }
 });
 
