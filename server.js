@@ -661,7 +661,7 @@ app.get("/api/leaderboard", getPlayer, async (req, res, next) => {
 // Друзья: заявки, принятие/отклонение и список друзей.
 app.get("/api/friends", getPlayer, async (req, res, next) => {
   try {
-    if (!pool) return res.json({ friends: [], incoming: [], outgoing: [], demo: true });
+    if (!pool || req.demoPlayer) return res.json({ friends: [], incoming: [], outgoing: [], demo: true });
     await ensurePlayer(req);
 
     const [friends, incoming, outgoing] = await Promise.all([
