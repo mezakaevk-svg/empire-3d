@@ -503,7 +503,7 @@ app.use((err, _req, res, _next) => {
 
 // Telegram bot: /start sends the welcome image and a button to open the Mini App.
 const WEBAPP_URL = process.env.WEBAPP_URL || "https://empire-3d.onrender.com";
-const WELCOME_IMAGE_URL = process.env.WELCOME_IMAGE_URL || `${WEBAPP_URL}/empire-assistant.jpg`;
+const WELCOME_IMAGE_URL = `${process.env.WELCOME_IMAGE_URL || `${WEBAPP_URL}/empire-assistant.jpg`}?v=3`;
 
 async function telegramApi(method, body) {
   const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
