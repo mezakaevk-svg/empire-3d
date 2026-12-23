@@ -1,4 +1,17 @@
-import * as THREE from "three";
+let THREE = null;
+
+// Three.js загружается отдельно: если CDN временно недоступен,
+// интерфейс и кликер всё равно должны запускаться.
+try {
+  THREE = await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js");
+} catch (primaryError) {
+  console.warn("Основной источник Three.js недоступен:", primaryError);
+  try {
+    THREE = await import("https://unpkg.com/three@0.170.0/build/three.module.js");
+  } catch (fallbackError) {
+    console.error("Не удалось загрузить Three.js:", fallbackError);
+  }
+}
 
 const tg = window.Telegram?.WebApp;
 tg?.ready();
