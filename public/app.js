@@ -260,16 +260,18 @@ async function findPlayerCity() {
     result.textContent = "Введи Telegram ID игрока.";
     return;
   }
-  if (!/^[0-9]+$/.test(id)) {
-    result.textContent = "Telegram ID должен содержать только цифры.";
+  const search = id.replace(/^@/, "");
+  if (!/^[a-zA-Z0-9_]{3,32}$/.test(search) && !/^[0-9]{5,20}$/.test(search)) {
+    result.textContent = "Введи @username или Telegram ID.";
     return;
   }
-  result.textContent = "Ищем город…";
+  result.textContent = "Ищем игрока…";
   $("find-player").disabled = true;
   try {
-    const data = await api("/api/city/" + encodeURIComponent(id));
+    const data = await api("/api/city/" + encodeURIComponent(search));
     const total = (data.buildings || []).reduce((sum, b) => sum + Number(b.level || 0), 0);
-    result.textContent = (data.player?.name || "Игрок") + " · предприятий: " + total + ". Публичный просмотр 3D-города будет добавлен следующим этапом.";
+    const username = data.player?.username ? " · @" + data.player.username : "";
+    result.textContent = (data.player?.name || "Игрок") + username + " · предприятий: " + total + ". Игрок найден!";
   } catch (e) {
     result.textContent = e.message === "Внутренняя ошибка сервера"
       ? "Не удалось загрузить город. Проверь подключение базы данных."
@@ -638,6 +640,17 @@ function init3D() {
     console.error(e);
   }
 }
+
+// Обновляем баланс с сервера каждую секунду: доход начисляется и во время игры.
+setInterval(async () => {
+  if (!state) return;
+  try {
+    state = await api("/api/state");
+    renderStats();
+  } catch (error) {
+    console.warn("Не удалось обновить доход:", error);
+  }
+}, 1000);
 
 (async function start() {
   if (demoMode) {
