@@ -39,3 +39,27 @@ body{overflow:hidden;position:fixed;inset:0;touch-action:pan-y}
 .profile-note{margin-top:12px}
 .profile-note h2{margin-top:0}
 @media(min-width:700px){#app{height:100dvh;max-height:100dvh}}
+
+
+/* Player social hub, leaderboard and profile achievements */
+.return-city{border:1px solid #2d8fa7;background:#123d50;color:#b9f4ff;border-radius:9px;padding:7px 10px;font-size:10px;font-weight:800}
+.leaderboard-title,.achievements-title{margin-top:16px}
+.leaderboard{display:grid;gap:8px}
+.leader-row{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:9px;padding:11px 12px;border:1px solid #29445c;border-radius:12px;background:linear-gradient(145deg,#172b40,#102033)}
+.leader-rank{font-size:13px;font-weight:900;color:#ffd36b;text-align:center}
+.leader-name{min-width:0}
+.leader-name strong,.leader-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.leader-name strong{font-size:12px}
+.leader-name small{font-size:10px;color:#91a7bc;margin-top:3px}
+.leader-score{text-align:right;font-size:11px;font-weight:800;color:#55dfb0}
+.leader-open{border:1px solid #2d8fa7;background:#123d50;color:#b9f4ff;border-radius:8px;padding:7px 9px;font-size:10px;font-weight:800}
+.city-visit-card{margin-top:12px;padding:14px;border:1px solid #2d5870;border-radius:13px;background:linear-gradient(145deg,#18364a,#102033)}
+.city-visit-card h3{margin:0 0 5px;font-size:15px}
+.city-visit-card p{margin:4px 0;color:#9bb0c4;font-size:11px}
+.city-visit-card button{margin-top:9px;border:0;border-radius:9px;padding:11px 14px;background:linear-gradient(100deg,#0879b8,#12b9cb);color:white;font-size:11px;font-weight:900}
+.achievements{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.achievement{padding:11px;border:1px solid #29445c;border-radius:12px;background:#122438}
+.achievement.locked{opacity:.42;filter:grayscale(.7)}
+.achievement b{display:block;font-size:11px;margin:5px 0 3px}
+.achievement small{display:block;color:#91a7bc;font-size:9px;line-height:1.4}
+.achievement .medal{font-size:21px}
