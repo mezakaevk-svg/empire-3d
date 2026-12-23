@@ -76,6 +76,9 @@ async function initializeDatabase() {
       PRIMARY KEY (telegram_id, building_key)
     );
 
+    ALTER TABLE players
+      ADD COLUMN IF NOT EXISTS last_income_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
     CREATE INDEX IF NOT EXISTS players_balance_idx
       ON players(balance DESC);
 
@@ -295,7 +298,30 @@ app.get("/api/state", getPlayer, async (req, res, next) => {
       });
     }
 
-    const player = await ensurePlayer(req);
+    let player = await ensurePlayer(req);
+    const incomePerSecond = Object.entries(player.buildings || {})
+      .reduce((sum, [key, level]) => sum + (BUILDINGS[key]?.income || 0) * level, 0);
+
+    if (!req.demoPlayer) {
+      await pool.query(
+        `UPDATE players
+         SET balance = balance + FLOOR(LEAST(86400, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - last_income_at)))) * $1)::bigint,
+             total_earned = total_earned + FLOOR(LEAST(86400, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - last_income_at)))) * $1)::bigint,
+             last_income_at = NOW(),
+             updated_at = NOW()
+         WHERE telegram_id = $2`,
+        [incomePerSecond, req.playerId]
+      );
+      player = await ensurePlayer(req);
+    } else {
+      const now = Date.now();
+      const elapsed = Math.min(86400, Math.max(0, (now - Number(req.demoPlayer.last_income_at || now)) / 1000));
+      const earned = Math.floor(elapsed * incomePerSecond);
+      req.demoPlayer.balance += earned;
+      req.demoPlayer.total_earned += earned;
+      req.demoPlayer.last_income_at = now;
+      player = req.demoPlayer;
+    }
     res.json(snapshot(player));
   } catch (e) {
     next(e);
@@ -481,6 +507,11 @@ app.post("/api/build", getPlayer, async (req, res, next) => {
       client.release();
     }
 
+    if (!req.demoPlayer) {
+      await pool.query("UPDATE players SET last_income_at = NOW() WHERE telegram_id = $1", [req.playerId]);
+    } else {
+      req.demoPlayer.last_income_at = Date.now();
+    }
     const freshPlayer = await ensurePlayer(req);
     res.json(snapshot(freshPlayer));
   } catch (e) {
@@ -496,11 +527,13 @@ app.get("/api/city/:id", getPlayer, async (req, res, next) => {
       });
     }
 
+    const searchTerm = String(req.params.id || "").trim().replace(/^@/, "");
     const player = (
       await pool.query(
-        `SELECT telegram_id, username, first_name
-         FROM players WHERE telegram_id = $1`,
-        [req.params.id]
+        /^\\d+$/.test(searchTerm)
+          ? `SELECT telegram_id, username, first_name FROM players WHERE telegram_id = $1`
+          : `SELECT telegram_id, username, first_name FROM players WHERE LOWER(username) = LOWER($1)`,
+        [searchTerm]
       )
     ).rows[0];
 
