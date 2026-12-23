@@ -1,1 +1,41 @@
 *{box-sizing:border-box} :root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#08111f;color:#f5f7fb}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#142b43 0,#08111f 60%);min-height:100vh}.topbar{display:flex;justify-content:space-between;align-items:center;padding:18px 18px 10px}.brand{font-weight:950;letter-spacing:2px;font-size:23px}.brand span{color:#39d5ff}.sub{font-size:9px;letter-spacing:2px;color:#8195aa;margin-top:3px}.level{font-size:10px;color:#9fb0c4;border:1px solid #263d55;border-radius:20px;padding:8px 11px}.level b{color:#ffd36b;margin-left:5px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 16px 14px}.stat{background:linear-gradient(145deg,#172b40,#102033);border:1px solid #29445c;border-radius:15px;padding:12px 14px;box-shadow:0 8px 25px #0003}.stat small,.stat em{display:block;color:#8da3b8;font-size:10px;font-style:normal}.stat strong{display:block;font-size:23px;margin:5px 0 2px;letter-spacing:.3px}.stat em{color:#48dda5}main{padding:0 14px 100px}.city-heading,.section-title{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;letter-spacing:1.5px;color:#b9c9d8;padding:8px 3px}.live{color:#4ce1a1;font-size:9px}#scene-wrap{height:300px;position:relative;overflow:hidden;border:1px solid #28465f;border-radius:18px;background:linear-gradient(#10263b,#0c1726);box-shadow:inset 0 0 40px #2b7caa22}#scene-wrap canvas{width:100%;height:100%;display:block;touch-action:pan-y}#scene-loading{position:absolute;inset:0;display:grid;place-items:center;color:#8da3b8;font-size:12px;pointer-events:none}.hint{position:absolute;bottom:9px;left:0;right:0;text-align:center;color:#91a7bc;font-size:10px;pointer-events:none;text-shadow:0 1px 5px #000}.tap-button{width:100%;margin:13px 0 17px;border:0;border-radius:15px;padding:16px;background:linear-gradient(100deg,#0879b8,#12b9cb);color:white;font-size:13px;font-weight:900;letter-spacing:1px;box-shadow:0 8px 25px #00a9ce33}.tap-button:active{transform:scale(.985);filter:brightness(1.15)}.tap-button span{font-size:18px;vertical-align:-2px;margin-right:6px}.tap-button small{margin-left:7px;color:#c9faff}.business{background:#101f30;border:1px solid #263e55;border-radius:17px;padding:10px}.section-title{padding:5px 3px 11px}#buildings{display:grid;gap:8px}.building{display:flex;align-items:center;gap:10px;padding:10px;background:#172b40;border-radius:12px}.building .emoji{font-size:27px;width:36px;text-align:center}.building .info{flex:1;min-width:0}.building strong{font-size:12px;display:block}.building small{font-size:10px;color:#91a7bc}.building button{border:1px solid #2d8fa7;background:#123d50;color:#b9f4ff;border-radius:9px;padding:9px 10px;font-size:10px;font-weight:800}.building button:disabled{opacity:.4}.bottom-nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);padding:9px 5px calc(9px + env(safe-area-inset-bottom));background:#0b1725ed;border-top:1px solid #253a50;backdrop-filter:blur(16px)}.bottom-nav button{background:none;border:0;color:#7f95aa;font-size:19px;display:grid;gap:3px;justify-items:center}.bottom-nav button small{font-size:9px}.bottom-nav button.active{color:#45d5f3}#toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,15px);opacity:0;background:#e7faff;color:#102334;border-radius:20px;padding:10px 15px;font-size:12px;font-weight:700;transition:.2s;pointer-events:none;z-index:10}#toast.show{opacity:1;transform:translate(-50%,0)}@media(min-width:700px){#app{max-width:520px;margin:auto}.topbar{padding-top:25px}#scene-wrap{height:360px}}
+
+
+/* Stable Telegram Mini App viewport and real tab navigation */
+html,body{width:100%;height:100%;min-height:100%;margin:0;overscroll-behavior:none}
+body{overflow:hidden;position:fixed;inset:0;touch-action:pan-y}
+#app{height:100%;height:100dvh;max-height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:env(safe-area-inset-bottom)}
+.topbar{flex:0 0 auto}
+.stats{flex:0 0 auto}
+#main-content{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:18px;touch-action:pan-y}
+.app-view{display:block;min-height:100%;padding-bottom:14px}
+.app-view[hidden]{display:none!important}
+#scene-wrap{touch-action:none;flex:0 0 auto}
+.bottom-nav{flex:0 0 auto;position:relative;left:auto;right:auto;bottom:auto;padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+.bottom-nav button{min-height:46px;cursor:pointer}
+.page-heading{display:grid;gap:6px;padding:13px 4px 15px;font-size:14px;font-weight:900;letter-spacing:1.2px}
+.page-heading small{font-size:11px;letter-spacing:0;font-weight:500;color:#8da3b8}
+.city-summary,.panel-card,.profile-card,.profile-stat{background:linear-gradient(145deg,#172b40,#102033);border:1px solid #29445c;border-radius:15px}
+.city-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;font-size:11px;color:#a9bdce}
+.city-summary button,.panel-card button{border:1px solid #2d8fa7;background:#123d50;color:#b9f4ff;border-radius:10px;padding:10px 12px;font-weight:800;font-size:10px;white-space:nowrap}
+.panel-card{padding:18px;margin-top:8px}
+.panel-icon{font-size:32px}
+.panel-card h2{font-size:17px;margin:12px 0 7px}
+.panel-card p{font-size:12px;line-height:1.5;color:#9bb0c4;margin:0 0 15px}
+.lookup-row{display:flex;gap:8px}
+.lookup-row input{min-width:0;flex:1;border:1px solid #34516a;background:#0b1a2a;color:#fff;border-radius:10px;padding:12px;font-size:12px;outline:none}
+.lookup-row input:focus{border-color:#39c9e8}
+.lookup-row button:disabled{opacity:.5}
+.inline-result{margin-top:13px;padding:11px;border-radius:10px;background:#0b1a2a;color:#91a7bc;font-size:11px;line-height:1.5}
+.profile-card{display:flex;align-items:center;gap:13px;padding:16px;margin:8px 0 12px}
+.avatar{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#0879b8,#12b9cb);font-size:22px;font-weight:900;color:#fff}
+.profile-card strong,.profile-card small{display:block}
+.profile-card strong{font-size:15px}
+.profile-card small{font-size:11px;color:#91a7bc;margin-top:4px}
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.profile-stat{padding:13px}
+.profile-stat small{display:block;font-size:9px;color:#91a7bc;letter-spacing:.5px}
+.profile-stat strong{display:block;font-size:20px;margin-top:7px;overflow-wrap:anywhere}
+.profile-note{margin-top:12px}
+.profile-note h2{margin-top:0}
+@media(min-width:700px){#app{height:100dvh;max-height:100dvh}}
