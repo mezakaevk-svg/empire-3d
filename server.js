@@ -500,6 +500,93 @@ app.use((err, _req, res, _next) => {
   });
 });
 
+
+ 
+// Telegram bot: /start sends a welcome message and a button to open the Mini App.
+const WEBAPP_URL = process.env.WEBAPP_URL || "https://empire-3d.onrender.com";
+const WELCOME_IMAGE_URL = process.env.WELCOME_IMAGE_URL || "";
+
+async function telegramApi(method, body) {
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!data.ok) throw new Error(data.description || `Telegram API ${method} failed`);
+  return data.result;
+}
+
+async function handleTelegramUpdate(update) {
+  const message = update.message;
+  if (!message?.text || !message.chat?.id) return;
+  const command = message.text.trim().split(/\\s+/, 1)[0].split("@")[0].toLowerCase();
+  if (command !== "/start") return;
+
+  const chatId = message.chat.id;
+  const keyboard = {
+    inline_keyboard: [[{
+      text: "🎮 Играть в EMPIRE 3D",
+      web_app: { url: WEBAPP_URL }
+    }]]
+  };
+  const caption = "👑 Добро пожаловать в EMPIRE 3D!\\n\\nГотов построить свой город и стать настоящим императором? 🚀\\n\\n✨ Собирай ресурсы, развивай бизнес, играй с друзьями и поднимай свою империю на новый уровень!";
+
+  if (WELCOME_IMAGE_URL) {
+    await telegramApi("sendPhoto", {
+      chat_id: chatId,
+      photo: WELCOME_IMAGE_URL,
+      caption,
+      reply_markup: keyboard
+    });
+  } else {
+    await telegramApi("sendMessage", {
+      chat_id: chatId,
+      text: caption + "\\n\\nНажми кнопку ниже, чтобы войти в игру.",
+      reply_markup: keyboard
+    });
+  }
+}
+
+async function telegramBotLoop() {
+  if (!BOT_TOKEN) {
+    console.log("Telegram bot disabled: BOT_TOKEN is not configured");
+    return;
+  }
+
+  let offset = 0;
+  try {
+    await telegramApi("deleteWebhook", { drop_pending_updates: false });
+    console.log("Telegram bot polling started");
+  } catch (error) {
+    console.error("Telegram bot initialization failed:", error.message);
+    return;
+  }
+
+  while (true) {
+    try {
+      const updates = await telegramApi("getUpdates", {
+        offset,
+        timeout: 25,
+        allowed_updates: ["message"]
+      });
+      for (const update of updates) {
+        offset = update.update_id + 1;
+        try {
+          await handleTelegramUpdate(update);
+        } catch (error) {
+          console.error("Telegram update failed:", error.message);
+        }
+      }
+    } catch (error) {
+      console.error("Telegram polling error:", error.message);
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    }
+  }
+}
+
 app.listen(PORT, () => {
   console.log(`EMPIRE 3D listening on ${PORT}`);
 });
+
+telegramBotLoop();
