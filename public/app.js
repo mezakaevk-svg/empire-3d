@@ -215,17 +215,81 @@ async function buy(key) {
 $("tap").addEventListener("click", tap);
 
 let activeTab = "city";
+let viewedCity = null;
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[char]);
+}
+
+async function loadProfileDetails() {
+  try {
+    const data = await api("/api/profile");
+    const node = $("profile-username");
+    if (node && data.stats?.rank) {
+      node.textContent += " · место в рейтинге: #" + data.stats.rank;
+    }
+  } catch (error) {
+    console.warn("Профиль загружен без рейтинга:", error);
+  }
+}
+
+async function loadLeaderboard() {
+  const box = $("leaderboard");
+  if (!box) return;
+  box.innerHTML = '<div class="inline-result">Загружаем рейтинг империй…</div>';
+  try {
+    const data = await api("/api/leaderboard");
+    if (!data.players?.length) {
+      box.innerHTML = '<div class="inline-result">Пока игроков нет. Пригласи друзей открыть игру!</div>';
+      return;
+    }
+    box.innerHTML = data.players.map(p => `
+      <div class="leader-row">
+        <div class="leader-rank">${p.rank ? "#" + p.rank : "★"}</div>
+        <div class="leader-name">
+          <strong>${escapeHtml(p.name)}${p.username ? " · @" + escapeHtml(p.username) : ""}</strong>
+          <small>${money(p.totalEarned)} заработано · предприятий: ${Number(p.buildingCount || 0)}</small>
+        </div>
+        <button class="leader-open" type="button" data-visit-player="${escapeHtml(p.username || p.id)}">Город</button>
+      </div>`).join("");
+    box.querySelectorAll("[data-visit-player]").forEach(button => {
+      button.addEventListener("click", () => openPlayerCity(button.dataset.visitPlayer));
+    });
+  } catch (error) {
+    box.innerHTML = '<div class="inline-result">' + escapeHtml(error.message) + '</div>';
+  }
+}
 
 function updateProfile() {
   if (!state) return;
   const player = state.player || {};
+  const totalBuildings = (state.buildings || []).reduce((sum, b) => sum + Number(b.level || 0), 0);
+  const totalEarned = Number(state.totalEarned || 0);
+  const level = Math.max(1, Math.floor(Math.sqrt(totalEarned / 1000)) + 1);
   $("profile-name").textContent = player.name || "Игрок";
   $("profile-username").textContent = player.username ? "@" + player.username : "Telegram ID: " + (player.id || "—");
   $("profile-avatar").textContent = (player.name || "И").trim().charAt(0).toUpperCase() || "👤";
   $("profile-balance").textContent = money(state.balance);
   $("profile-income").textContent = money(state.incomePerSecond);
-  $("profile-earned").textContent = money(state.totalEarned);
-  $("profile-buildings").textContent = (state.buildings || []).reduce((sum, b) => sum + Number(b.level || 0), 0);
+  $("profile-earned").textContent = money(totalEarned);
+  $("profile-buildings").textContent = totalBuildings;
+  const levelBadge = document.querySelector(".level b");
+  if (levelBadge) levelBadge.textContent = level;
+  const achievements = [
+    { icon:"🌱", name:"Первые шаги", desc:"Заработай 1 000 монет", done:totalEarned >= 1000 },
+    { icon:"💰", name:"Капиталист", desc:"Заработай 10 000 монет", done:totalEarned >= 10000 },
+    { icon:"🏭", name:"Промышленник", desc:"Построй 5 предприятий", done:totalBuildings >= 5 },
+    { icon:"🏙️", name:"Магнат", desc:"Построй 15 предприятий", done:totalBuildings >= 15 },
+    { icon:"⚡", name:"Энергия империи", desc:"Доход 100 монет/сек", done:Number(state.incomePerSecond) >= 100 },
+    { icon:"👑", name:"Миллионер", desc:"Заработай 1 000 000 монет", done:totalEarned >= 1000000 }
+  ];
+  const list = $("achievements");
+  if (list) list.innerHTML = achievements.map(a => `
+    <div class="achievement ${a.done ? "" : "locked"}">
+      <span class="medal">${a.icon}</span><b>${a.name}</b><small>${a.desc}</small>
+    </div>`).join("");
 }
 
 function switchTab(tab) {
@@ -240,7 +304,8 @@ function switchTab(tab) {
   document.querySelectorAll(".bottom-nav button").forEach(button => {
     button.classList.toggle("active", button.dataset.tab === tab);
   });
-  if (tab === "profile") updateProfile();
+  if (tab === "profile") { updateProfile(); loadProfileDetails(); }
+  if (tab === "social") loadLeaderboard();
   const main = $("main-content");
   if (main) main.scrollTop = 0;
 }
@@ -252,38 +317,71 @@ document.querySelectorAll("[data-open-tab]").forEach(button => {
   button.addEventListener("click", () => switchTab(button.dataset.openTab));
 });
 
+async function openPlayerCity(search) {
+  const result = $("social-result");
+  try {
+    const data = await api("/api/city/" + encodeURIComponent(String(search).replace(/^@/, "")));
+    const player = data.player || {};
+    const stats = data.stats || {};
+    const buildings = data.buildings || [];
+    result.innerHTML = `
+      <div class="city-visit-card">
+        <h3>🏙️ ${escapeHtml(player.name || "Игрок")}${player.username ? " · @" + escapeHtml(player.username) : ""}</h3>
+        <p>Уровень ${Number(stats.level || 1)} · предприятий: ${Number(stats.totalBuildings || 0)}</p>
+        <p>Доход: ${money(stats.incomePerSecond)} монет/сек · всего заработано: ${money(stats.totalEarned)}</p>
+        <p>${buildings.map(b => escapeHtml(b.name) + ": " + Number(b.level || 0)).join(" · ")}</p>
+        <button id="open-found-city" type="button">Открыть город</button>
+      </div>`;
+    $("open-found-city").addEventListener("click", () => visitCity(data));
+  } catch (e) {
+    result.textContent = e.message;
+  }
+}
+
 async function findPlayerCity() {
   const input = $("player-id");
   const result = $("social-result");
   const id = input.value.trim();
   if (!id) {
-    result.textContent = "Введи Telegram ID игрока.";
+    result.textContent = "Введи @username или Telegram ID.";
     return;
   }
   const search = id.replace(/^@/, "");
   if (!/^[a-zA-Z0-9_]{3,32}$/.test(search) && !/^[0-9]{5,20}$/.test(search)) {
-    result.textContent = "Введи @username или Telegram ID.";
+    result.textContent = "Введи корректный @username или Telegram ID.";
     return;
   }
   result.textContent = "Ищем игрока…";
   $("find-player").disabled = true;
   try {
-    const data = await api("/api/city/" + encodeURIComponent(search));
-    const total = (data.buildings || []).reduce((sum, b) => sum + Number(b.level || 0), 0);
-    const username = data.player?.username ? " · @" + data.player.username : "";
-    result.textContent = (data.player?.name || "Игрок") + username + " · предприятий: " + total + ". Игрок найден!";
-  } catch (e) {
-    result.textContent = e.message === "Внутренняя ошибка сервера"
-      ? "Не удалось загрузить город. Проверь подключение базы данных."
-      : e.message;
+    await openPlayerCity(search);
   } finally {
     $("find-player").disabled = false;
   }
 }
+
+function visitCity(data) {
+  viewedCity = data;
+  $("city-name").textContent = "ГОРОД: " + (data.player?.username ? "@" + data.player.username : data.player?.name || "ИГРОК");
+  $("return-own-city").hidden = false;
+  $("tap").hidden = true;
+  switchTab("city");
+  rebuildCity();
+}
+
+function returnToOwnCity() {
+  viewedCity = null;
+  $("city-name").textContent = "ТВОЙ ГОРОД";
+  $("return-own-city").hidden = true;
+  $("tap").hidden = false;
+  rebuildCity();
+}
+
 $("find-player").addEventListener("click", findPlayerCity);
 $("player-id").addEventListener("keydown", event => {
   if (event.key === "Enter") findPlayerCity();
 });
+$("return-own-city").addEventListener("click", returnToOwnCity);
 
 let scene;
 let camera;
@@ -365,8 +463,9 @@ function rebuildCity() {
   road.position.set(0, 0, -1.7);
   cityGroup.add(road);
 
-  const levels = state.buildings.reduce(
-    (n, b) => n + b.level,
+  const cityState = viewedCity ? { buildings: viewedCity.buildings || [] } : state;
+  const levels = (cityState.buildings || []).reduce(
+    (n, b) => n + Number(b.level || 0),
     0
   );
 
