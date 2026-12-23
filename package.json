@@ -1,0 +1,16 @@
+{
+  "name": "empire-3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EMPIRE 3D Telegram Mini App starter",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
