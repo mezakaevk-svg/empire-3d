@@ -1,4 +1,3 @@
-
 import * as THREE from "three";
 
 const tg = window.Telegram?.WebApp;
@@ -6,13 +5,13 @@ tg?.ready();
 tg?.expand();
 
 const demoMode = !tg?.initData;
+
 const headers = demoMode
   ? { "x-demo-user": "demo-player" }
   : { "x-telegram-init-data": tg.initData };
 
 let state = null;
 let toastTimer;
-let scene, camera, renderer, cityGroup, animationId;
 
 const $ = id => document.getElementById(id);
 
@@ -23,10 +22,15 @@ function money(n) {
 function toast(message) {
   const el = $("toast");
   if (!el) return;
+
   el.textContent = message;
   el.classList.add("show");
+
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+
+  toastTimer = setTimeout(() => {
+    el.classList.remove("show");
+  }, 1800);
 }
 
 async function api(url, method = "GET", body) {
@@ -40,16 +44,26 @@ async function api(url, method = "GET", body) {
   });
 
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Ошибка сервера");
+
+  if (!res.ok) {
+    throw new Error(data.error || "Ошибка сервера");
+  }
+
   return data;
 }
 
-function render() {
+function renderStats() {
   if (!state) return;
 
   $("balance").textContent = money(state.balance);
   $("income").textContent = money(state.incomePerSecond);
   $("tap-power").textContent = `+${money(state.clickPower)}`;
+}
+
+function render() {
+  if (!state) return;
+
+  renderStats();
 
   const icons = {
     workshop: "🏭",
@@ -80,21 +94,104 @@ async function refresh() {
   render();
 }
 
-async function tap() {
+/*
+ * Быстрые клики складываются в очередь.
+ * На сервер отправляется не каждый клик, а одна пачка.
+ */
+let queuedTaps = 0;
+let pendingTapBatch = null;
+let tapSending = false;
+let tapRetryTimer = null;
+let retryDelay = 1000;
+
+function makeRequestId() {
+  if (window.crypto?.randomUUID) {
+    return window.crypto.randomUUID().replace(/-/g, "");
+  }
+
+  return (
+    Date.now().toString(36) +
+    Math.random().toString(36).slice(2) +
+    Math.random().toString(36).slice(2)
+  );
+}
+
+function tap() {
+  queuedTaps += 1;
+
+  // Счётчик кликов не заставляет перерисовывать весь город.
+  pumpTapQueue();
+}
+
+async function pumpTapQueue() {
+  if (tapSending) return;
+
+  if (tapRetryTimer) {
+    clearTimeout(tapRetryTimer);
+    tapRetryTimer = null;
+  }
+
+  if (!pendingTapBatch) {
+    if (queuedTaps <= 0) return;
+
+    const count = Math.min(queuedTaps, 1000);
+    queuedTaps -= count;
+
+    pendingTapBatch = {
+      count,
+      requestId: makeRequestId()
+    };
+  }
+
+  tapSending = true;
+
   try {
-    state = await api("/api/tap", "POST", {});
-    render();
+    const result = await api("/api/tap", "POST", {
+      count: pendingTapBatch.count,
+      requestId: pendingTapBatch.requestId
+    });
+
+    state = result;
+    pendingTapBatch = null;
+    retryDelay = 1000;
+
+    // Обновляем только цифры, не перестраиваем список зданий.
+    renderStats();
+
   } catch (e) {
-    toast(e.message);
+    // Оставляем ту же пачку и тот же ID.
+    // Если сервер уже начислил монеты, повтор не начислит их снова.
+    console.error("Ошибка отправки кликов:", e);
+
+    toast("Соединение прервалось. Сохраняю клики…");
+
+    tapRetryTimer = setTimeout(() => {
+      tapRetryTimer = null;
+      pumpTapQueue();
+    }, retryDelay);
+
+    retryDelay = Math.min(retryDelay * 2, 10000);
+
+  } finally {
+    tapSending = false;
+
+    if (!pendingTapBatch && queuedTaps > 0) {
+      // Даём браузеру возможность обновить экран между пачками.
+      setTimeout(pumpTapQueue, 0);
+    }
   }
 }
 
 async function buy(key) {
   try {
-    state = await api("/api/build", "POST", { key });
+    const result = await api("/api/build", "POST", { key });
+
+    state = result;
     render();
     toast("Предприятие улучшено!");
+
     rebuildCity();
+
   } catch (e) {
     toast(e.message);
   }
@@ -103,7 +200,9 @@ async function buy(key) {
 $("tap").addEventListener("click", tap);
 
 $("nav-business").addEventListener("click", () => {
-  document.querySelector(".business").scrollIntoView({ behavior: "smooth" });
+  document.querySelector(".business").scrollIntoView({
+    behavior: "smooth"
+  });
 });
 
 $("nav-social").addEventListener("click", () => {
@@ -113,6 +212,12 @@ $("nav-social").addEventListener("click", () => {
 $("nav-profile").addEventListener("click", () => {
   toast("Профиль игрока появится в следующем обновлении");
 });
+
+let scene;
+let camera;
+let renderer;
+let cityGroup;
+let animationId;
 
 function disposeObject(obj) {
   obj.geometry?.dispose();
@@ -126,6 +231,7 @@ function disposeObject(obj) {
 
 function makeBuilding(x, z, width, height, depth, color) {
   const geometry = new THREE.BoxGeometry(width, height, depth);
+
   const material = new THREE.MeshStandardMaterial({
     color,
     roughness: 0.78,
@@ -133,9 +239,11 @@ function makeBuilding(x, z, width, height, depth, color) {
   });
 
   const mesh = new THREE.Mesh(geometry, material);
+
   mesh.position.set(x, height / 2, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+
   cityGroup.add(mesh);
 
   const roof = new THREE.Mesh(
@@ -156,6 +264,7 @@ function rebuildCity() {
 
   while (cityGroup.children.length) {
     const obj = cityGroup.children[0];
+
     cityGroup.remove(obj);
     disposeObject(obj);
   }
@@ -170,6 +279,7 @@ function rebuildCity() {
 
   ground.position.y = -0.16;
   ground.receiveShadow = true;
+
   cityGroup.add(ground);
 
   const road = new THREE.Mesh(
@@ -183,7 +293,10 @@ function rebuildCity() {
   road.position.set(0, 0, -1.7);
   cityGroup.add(road);
 
-  const levels = state.buildings.reduce((n, b) => n + b.level, 0);
+  const levels = state.buildings.reduce(
+    (n, b) => n + b.level,
+    0
+  );
 
   makeBuilding(
     -3.7,
@@ -224,15 +337,18 @@ function init3D() {
     );
 
     const target = new THREE.Vector3(0, 0, 0);
-
     const spherical = new THREE.Spherical();
-    spherical.setFromVector3(new THREE.Vector3(12, 11, 14));
+
+    spherical.setFromVector3(
+      new THREE.Vector3(12, 11, 14)
+    );
 
     const minRadius = 7;
     const maxRadius = 30;
 
     function applyCamera() {
       const offset = new THREE.Vector3().setFromSpherical(spherical);
+
       camera.position.copy(target).add(offset);
       camera.lookAt(target);
     }
@@ -248,7 +364,11 @@ function init3D() {
       Math.min(window.devicePixelRatio || 1, 1.7)
     );
 
-    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.setSize(
+      wrap.clientWidth,
+      wrap.clientHeight
+    );
+
     renderer.shadowMap.enabled = true;
 
     const canvas = renderer.domElement;
@@ -262,10 +382,18 @@ function init3D() {
     wrap.prepend(canvas);
 
     scene.add(
-      new THREE.HemisphereLight(0xb9e8ff, 0x243342, 2)
+      new THREE.HemisphereLight(
+        0xb9e8ff,
+        0x243342,
+        2
+      )
     );
 
-    const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+    const sun = new THREE.DirectionalLight(
+      0xffffff,
+      2.4
+    );
+
     sun.position.set(7, 12, 8);
     sun.castShadow = true;
     scene.add(sun);
@@ -290,10 +418,10 @@ function init3D() {
     let lastX = 0;
     let lastY = 0;
     let lastPinchDistance = 0;
-    let dragging = false;
 
     function getPinchDistance() {
       const points = [...pointers.values()];
+
       if (points.length < 2) return 0;
 
       return Math.hypot(
@@ -321,12 +449,10 @@ function init3D() {
       if (pointers.size === 1) {
         lastX = e.clientX;
         lastY = e.clientY;
-        dragging = false;
       }
 
       if (pointers.size === 2) {
         lastPinchDistance = getPinchDistance();
-        dragging = false;
       }
     });
 
@@ -344,20 +470,16 @@ function init3D() {
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
 
-        if (Math.abs(dx) + Math.abs(dy) > 2) {
-          dragging = true;
+        spherical.theta -= dx * 0.006;
+        spherical.phi -= dy * 0.006;
 
-          spherical.theta -= dx * 0.006;
-          spherical.phi -= dy * 0.006;
+        spherical.phi = THREE.MathUtils.clamp(
+          spherical.phi,
+          0.28,
+          1.38
+        );
 
-          spherical.phi = THREE.MathUtils.clamp(
-            spherical.phi,
-            0.28,
-            1.38
-          );
-
-          applyCamera();
-        }
+        applyCamera();
 
         lastX = e.clientX;
         lastY = e.clientY;
@@ -393,12 +515,9 @@ function init3D() {
 
       if (pointers.size === 1) {
         const remaining = [...pointers.values()][0];
+
         lastX = remaining.x;
         lastY = remaining.y;
-      }
-
-      if (pointers.size === 0) {
-        dragging = false;
       }
     }
 
