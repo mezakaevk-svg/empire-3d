@@ -548,7 +548,7 @@ app.get("/api/city/:id", getPlayer, async (req, res, next) => {
         `SELECT building_key, level
          FROM player_buildings
          WHERE telegram_id = $1`,
-        [req.params.id]
+        [player.telegram_id]
       )
     ).rows;
 
