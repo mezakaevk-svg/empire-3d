@@ -21,13 +21,43 @@
       <div class="stat"><small>БАЛАНС</small><strong id="balance">1 000</strong><em>монет</em></div>
       <div class="stat"><small>ДОХОД</small><strong id="income">0</strong><em>в секунду</em></div>
     </section>
-    <main>
-      <div class="city-heading"><span>ТВОЙ ГОРОД</span><span class="live">● LIVE</span></div>
-      <div id="scene-wrap"><div id="scene-loading">Загружаем город…</div><div class="hint">Проводи пальцем, чтобы вращать город</div></div>
-      <button id="tap" class="tap-button"><span>⚡</span> ДОБЫТЬ МОНЕТЫ <small id="tap-power">+1</small></button>
-      <section class="business">
-        <div class="section-title">ТВОИ ПРЕДПРИЯТИЯ</div>
-        <div id="buildings"></div>
+    <main id="main-content">
+      <section class="app-view active" id="view-city">
+        <div class="city-heading"><span>ТВОЙ ГОРОД</span><span class="live">● LIVE</span></div>
+        <div id="scene-wrap"><div id="scene-loading">Загружаем город…</div><div class="hint">Проводи пальцем, чтобы вращать город</div></div>
+        <button id="tap" class="tap-button"><span>⚡</span> ДОБЫТЬ МОНЕТЫ <small id="tap-power">+1</small></button>
+        <div class="city-summary"><span>Твой город развивается с каждым предприятием.</span><button type="button" data-open-tab="business">Управлять бизнесом</button></div>
+      </section>
+      <section class="app-view" id="view-business" hidden>
+        <div class="page-heading"><span>ТВОЙ БИЗНЕС</span><small>Покупай предприятия и увеличивай доход</small></div>
+        <section class="business">
+          <div class="section-title">ПРЕДПРИЯТИЯ</div>
+          <div id="buildings"></div>
+        </section>
+      </section>
+      <section class="app-view" id="view-social" hidden>
+        <div class="page-heading"><span>ИГРОКИ</span><small>Находи города других игроков</small></div>
+        <div class="panel-card">
+          <div class="panel-icon">🌐</div>
+          <h2>Города игроков</h2>
+          <p>Введи Telegram ID игрока, чтобы посмотреть его публичный город.</p>
+          <div class="lookup-row"><input id="player-id" type="text" inputmode="numeric" placeholder="Telegram ID игрока" autocomplete="off"><button id="find-player" type="button">Найти</button></div>
+          <div id="social-result" class="inline-result">Публичный просмотр городов подключается через общую базу игроков.</div>
+        </div>
+      </section>
+      <section class="app-view" id="view-profile" hidden>
+        <div class="page-heading"><span>ПРОФИЛЬ</span><small>Твоя статистика и прогресс</small></div>
+        <div class="profile-card">
+          <div class="avatar" id="profile-avatar">👤</div>
+          <div><strong id="profile-name">Игрок</strong><small id="profile-username">@игрок</small></div>
+        </div>
+        <div class="profile-grid">
+          <div class="profile-stat"><small>БАЛАНС</small><strong id="profile-balance">0</strong></div>
+          <div class="profile-stat"><small>ДОХОД / СЕК</small><strong id="profile-income">0</strong></div>
+          <div class="profile-stat"><small>ВСЕГО ЗАРАБОТАНО</small><strong id="profile-earned">0</strong></div>
+          <div class="profile-stat"><small>ПРЕДПРИЯТИЙ</small><strong id="profile-buildings">0</strong></div>
+        </div>
+        <div class="panel-card profile-note"><h2>Твоя империя</h2><p>Развивай город, покупай предприятия и увеличивай доход. Прогресс отображается здесь.</p><button type="button" data-open-tab="city">Вернуться в город</button></div>
       </section>
     </main>
     <nav class="bottom-nav">
