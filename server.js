@@ -522,50 +522,123 @@ app.post("/api/build", getPlayer, async (req, res, next) => {
 app.get("/api/city/:id", getPlayer, async (req, res, next) => {
   try {
     if (!pool) {
-      return res.status(503).json({
-        error: "Public cities require PostgreSQL"
-      });
+      return res.status(503).json({ error: "Поиск игроков доступен после подключения PostgreSQL" });
     }
 
     const searchTerm = String(req.params.id || "").trim().replace(/^@/, "");
+    if (!/^[a-zA-Z0-9_]{3,32}$/.test(searchTerm) && !/^\\d{5,20}$/.test(searchTerm)) {
+      return res.status(400).json({ error: "Введи корректный @username или Telegram ID" });
+    }
+
     const player = (
       await pool.query(
-        /^\d+$/.test(searchTerm)
-          ? `SELECT telegram_id, username, first_name FROM players WHERE telegram_id = $1`
-          : `SELECT telegram_id, username, first_name FROM players WHERE LOWER(username) = LOWER($1)`,
+        /^\\d+$/.test(searchTerm)
+          ? "SELECT telegram_id, username, first_name, balance, total_earned, created_at FROM players WHERE telegram_id = $1"
+          : "SELECT telegram_id, username, first_name, balance, total_earned, created_at FROM players WHERE LOWER(username) = LOWER($1)",
         [searchTerm]
       )
     ).rows[0];
 
-    if (!player) {
-      return res.status(404).json({
-        error: "Город не найден"
-      });
-    }
+    if (!player) return res.status(404).json({ error: "Игрок не найден. Он должен хотя бы один раз открыть игру." });
 
-    const buildings = (
+    const rows = (
       await pool.query(
-        `SELECT building_key, level
-         FROM player_buildings
-         WHERE telegram_id = $1`,
+        "SELECT building_key, level FROM player_buildings WHERE telegram_id = $1",
         [player.telegram_id]
       )
     ).rows;
 
+    const levels = Object.fromEntries(Object.keys(BUILDINGS).map(key => [key, 0]));
+    rows.forEach(item => { if (BUILDINGS[item.building_key]) levels[item.building_key] = Number(item.level); });
+    const buildings = Object.entries(BUILDINGS).map(([key, item]) => ({
+      key, name: item.name, description: item.description,
+      level: levels[key], income: item.income
+    }));
+    const totalBuildings = buildings.reduce((sum, item) => sum + item.level, 0);
+    const incomePerSecond = buildings.reduce((sum, item) => sum + item.level * item.income, 0);
+    const totalEarned = Number(player.total_earned || 0);
+    const level = Math.max(1, Math.floor(Math.sqrt(totalEarned / 1000)) + 1);
+
     res.json({
       player: {
         id: String(player.telegram_id),
-        name: player.first_name,
-        username: player.username
+        name: player.first_name || "Игрок",
+        username: player.username || null,
+        joinedAt: player.created_at
       },
-      buildings: buildings.map(item => ({
-        key: item.building_key,
-        level: item.level
+      stats: {
+        totalEarned,
+        incomePerSecond,
+        totalBuildings,
+        level,
+        cityValue: buildings.reduce((sum, item) => sum + item.level * (BUILDINGS[item.key].baseCost), 0)
+      },
+      buildings
+    });
+  } catch (e) { next(e); }
+});
+
+app.get("/api/profile", getPlayer, async (req, res, next) => {
+  try {
+    const player = await ensurePlayer(req);
+    const buildings = Object.values(player.buildings || {}).reduce((sum, level) => sum + Number(level || 0), 0);
+    const totalEarned = Number(player.total_earned || 0);
+    let rank = null;
+    if (pool) {
+      const result = await pool.query(
+        "SELECT COUNT(*)::int + 1 AS rank FROM players WHERE total_earned > $1",
+        [totalEarned]
+      );
+      rank = result.rows[0].rank;
+    }
+    res.json({
+      player: { id: String(player.telegram_id), name: player.first_name || "Игрок", username: player.username || null },
+      stats: {
+        balance: Number(player.balance),
+        totalEarned,
+        incomePerSecond: Object.entries(player.buildings || {}).reduce((sum, [key, level]) => sum + (BUILDINGS[key]?.income || 0) * Number(level || 0), 0),
+        totalBuildings: buildings,
+        level: Math.max(1, Math.floor(Math.sqrt(totalEarned / 1000)) + 1),
+        rank
+      }
+    });
+  } catch (e) { next(e); }
+});
+
+app.get("/api/leaderboard", getPlayer, async (req, res, next) => {
+  try {
+    if (!pool) {
+      const demo = req.demoPlayer || await ensurePlayer(req);
+      return res.json({ players: [{
+        id: String(demo.telegram_id), name: demo.first_name || "Игрок",
+        username: demo.username || null, totalEarned: Number(demo.total_earned || 0),
+        balance: Number(demo.balance || 0),
+        buildingCount: Object.values(demo.buildings || {}).reduce((sum, n) => sum + Number(n || 0), 0)
+      }], demo: true });
+    }
+
+    await ensurePlayer(req);
+    const result = await pool.query(`
+      SELECT p.telegram_id, p.username, p.first_name, p.total_earned, p.balance,
+             COALESCE(SUM(b.level), 0)::int AS building_count
+      FROM players p
+      LEFT JOIN player_buildings b ON b.telegram_id = p.telegram_id
+      GROUP BY p.telegram_id
+      ORDER BY p.total_earned DESC, p.balance DESC, p.created_at ASC
+      LIMIT 50
+    `);
+    res.json({
+      players: result.rows.map((p, index) => ({
+        rank: index + 1,
+        id: String(p.telegram_id),
+        name: p.first_name || "Игрок",
+        username: p.username || null,
+        totalEarned: Number(p.total_earned || 0),
+        balance: Number(p.balance || 0),
+        buildingCount: Number(p.building_count || 0)
       }))
     });
-  } catch (e) {
-    next(e);
-  }
+  } catch (e) { next(e); }
 });
 
 app.use((err, _req, res, _next) => {
