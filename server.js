@@ -520,7 +520,7 @@ async function telegramApi(method, body) {
 async function handleTelegramUpdate(update) {
   const message = update.message;
   if (!message?.text || !message.chat?.id) return;
-  const command = message.text.trim().split(/\\s+/, 1)[0].split("@")[0].toLowerCase();
+  const command = message.text.trim().split(/\s+/, 1)[0].split("@")[0].toLowerCase();
   if (command !== "/start") return;
 
   const chatId = message.chat.id;
@@ -530,7 +530,7 @@ async function handleTelegramUpdate(update) {
       web_app: { url: WEBAPP_URL }
     }]]
   };
-  const caption = "👑 Добро пожаловать в EMPIRE 3D!\\n\\nГотов построить свой город и стать настоящим императором? 🚀\\n\\n✨ Собирай ресурсы, развивай бизнес, играй с друзьями и поднимай свою империю на новый уровень!";
+  const caption = "👑 Добро пожаловать в EMPIRE 3D!\n\nГотов построить свой город и стать настоящим императором? 🚀\n\n✨ Собирай ресурсы, развивай бизнес, играй с друзьями и поднимай свою империю на новый уровень!";
 
   if (WELCOME_IMAGE_URL) {
     await telegramApi("sendPhoto", {
@@ -542,7 +542,7 @@ async function handleTelegramUpdate(update) {
   } else {
     await telegramApi("sendMessage", {
       chat_id: chatId,
-      text: caption + "\\n\\nНажми кнопку ниже, чтобы войти в игру.",
+      text: caption + "\n\nНажми кнопку ниже, чтобы войти в игру.",
       reply_markup: keyboard
     });
   }
