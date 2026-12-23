@@ -526,13 +526,13 @@ app.get("/api/city/:id", getPlayer, async (req, res, next) => {
     }
 
     const searchTerm = String(req.params.id || "").trim().replace(/^@/, "");
-    if (!/^[a-zA-Z0-9_]{3,32}$/.test(searchTerm) && !/^\\d{5,20}$/.test(searchTerm)) {
+    if (!/^[a-zA-Z0-9_]{3,32}$/.test(searchTerm) && !/^\d{5,20}$/.test(searchTerm)) {
       return res.status(400).json({ error: "Введи корректный @username или Telegram ID" });
     }
 
     const player = (
       await pool.query(
-        /^\\d+$/.test(searchTerm)
+        /^\d+$/.test(searchTerm)
           ? "SELECT telegram_id, username, first_name, balance, total_earned, created_at FROM players WHERE telegram_id = $1"
           : "SELECT telegram_id, username, first_name, balance, total_earned, created_at FROM players WHERE LOWER(username) = LOWER($1)",
         [searchTerm]
