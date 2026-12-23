@@ -261,6 +261,82 @@ async function loadLeaderboard() {
   }
 }
 
+async function loadFriends() {
+  const requestsBox = $("friend-requests");
+  const friendsBox = $("friends-list");
+  if (!requestsBox || !friendsBox) return;
+  requestsBox.innerHTML = '<div class="inline-result">Загружаем заявки…</div>';
+  friendsBox.innerHTML = '<div class="inline-result">Загружаем друзей…</div>';
+  try {
+    const data = await api("/api/friends");
+    const incoming = data.incoming || [];
+    const outgoing = data.outgoing || [];
+    const friends = data.friends || [];
+
+    requestsBox.innerHTML = incoming.length || outgoing.length
+      ? [
+          ...incoming.map(p => `
+            <div class="friend-row">
+              <div class="friend-person"><strong>${escapeHtml(p.name)}${p.username ? " · @" + escapeHtml(p.username) : ""}</strong><small>Хочет добавить тебя в друзья</small></div>
+              <div class="friend-actions"><button type="button" data-friend-accept="${escapeHtml(p.requestId)}">Принять</button><button type="button" class="secondary" data-friend-reject="${escapeHtml(p.requestId)}">Отклонить</button></div>
+            </div>`).join(""),
+          ...outgoing.map(p => `
+            <div class="friend-row">
+              <div class="friend-person"><strong>${escapeHtml(p.name)}${p.username ? " · @" + escapeHtml(p.username) : ""}</strong><small>Заявка отправлена · ожидает ответа</small></div>
+              <span class="friend-pending">Ожидание</span>
+            </div>`).join("")
+        ].join("")
+      : '<div class="inline-result">Новых заявок пока нет.</div>';
+
+    friendsBox.innerHTML = friends.length
+      ? friends.map(p => `
+          <div class="friend-row">
+            <div class="friend-person"><strong>${escapeHtml(p.name)}${p.username ? " · @" + escapeHtml(p.username) : ""}</strong><small>${money(p.totalEarned)} монет заработано</small></div>
+            <div class="friend-actions"><button type="button" data-friend-city="${escapeHtml(p.username || p.id)}">Город</button><button type="button" class="secondary" data-friend-remove="${escapeHtml(p.id)}">Убрать</button></div>
+          </div>`).join("")
+      : '<div class="inline-result">Пока нет друзей. Найди игрока выше и отправь ему заявку.</div>';
+
+    requestsBox.querySelectorAll("[data-friend-accept]").forEach(button => button.addEventListener("click", () => respondFriend(button.dataset.friendAccept, "accept")));
+    requestsBox.querySelectorAll("[data-friend-reject]").forEach(button => button.addEventListener("click", () => respondFriend(button.dataset.friendReject, "reject")));
+    friendsBox.querySelectorAll("[data-friend-city]").forEach(button => button.addEventListener("click", () => openPlayerCity(button.dataset.friendCity)));
+    friendsBox.querySelectorAll("[data-friend-remove]").forEach(button => button.addEventListener("click", () => removeFriend(button.dataset.friendRemove)));
+  } catch (error) {
+    requestsBox.innerHTML = '<div class="inline-result">' + escapeHtml(error.message) + '</div>';
+    friendsBox.innerHTML = '<div class="inline-result">Не удалось загрузить друзей.</div>';
+  }
+}
+
+async function sendFriendRequest(playerId) {
+  try {
+    const result = await api("/api/friends/request", "POST", { playerId: String(playerId) });
+    toast(result.message || "Заявка отправлена!");
+    await loadFriends();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function respondFriend(requestId, action) {
+  try {
+    const result = await api("/api/friends/" + encodeURIComponent(requestId) + "/respond", "POST", { action });
+    toast(result.message || "Готово!");
+    await loadFriends();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function removeFriend(friendId) {
+  if (!window.confirm("Убрать этого игрока из друзей?")) return;
+  try {
+    const result = await api("/api/friends/" + encodeURIComponent(friendId), "DELETE");
+    toast(result.message || "Игрок удалён из друзей.");
+    await loadFriends();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
 function updateProfile() {
   if (!state) return;
   const player = state.player || {};
@@ -304,7 +380,7 @@ function switchTab(tab) {
     button.classList.toggle("active", button.dataset.tab === tab);
   });
   if (tab === "profile") { updateProfile(); loadProfileDetails(); }
-  if (tab === "social") loadLeaderboard();
+  if (tab === "social") { loadLeaderboard(); loadFriends(); }
   const main = $("main-content");
   if (main) main.scrollTop = 0;
 }
@@ -329,9 +405,14 @@ async function openPlayerCity(search) {
         <p>Уровень ${Number(stats.level || 1)} · предприятий: ${Number(stats.totalBuildings || 0)}</p>
         <p>Доход: ${money(stats.incomePerSecond)} монет/сек · всего заработано: ${money(stats.totalEarned)}</p>
         <p>${buildings.map(b => escapeHtml(b.name) + ": " + Number(b.level || 0)).join(" · ")}</p>
-        <button id="open-found-city" type="button">Открыть город</button>
+        <div class="city-card-actions">
+          <button id="open-found-city" type="button">Открыть город</button>
+          ${String(player.id) !== String(state?.player?.id) ? '<button id="send-friend-request" class="friend-add" type="button">＋ В друзья</button>' : ""}
+        </div>
       </div>`;
     $("open-found-city").addEventListener("click", () => visitCity(data));
+    const addButton = $("send-friend-request");
+    if (addButton) addButton.addEventListener("click", () => sendFriendRequest(player.id));
   } catch (e) {
     result.textContent = e.message;
   }
