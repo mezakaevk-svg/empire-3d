@@ -47,9 +47,53 @@ const demoTapBatches = new Map();
 
 let tapTableReady = null;
 
+async function initializeDatabase() {
+  if (!pool) {
+    if (!DEMO_MODE) {
+      throw new Error("DATABASE_URL is not configured. Add it in Render Environment.");
+    }
+    console.log("Database skipped: DEMO_MODE is enabled.");
+    return;
+  }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS players (
+      telegram_id BIGINT PRIMARY KEY,
+      username TEXT,
+      first_name TEXT,
+      balance BIGINT NOT NULL DEFAULT 1000,
+      click_power BIGINT NOT NULL DEFAULT 1,
+      total_earned BIGINT NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS player_buildings (
+      telegram_id BIGINT NOT NULL REFERENCES players(telegram_id) ON DELETE CASCADE,
+      building_key TEXT NOT NULL,
+      level INTEGER NOT NULL DEFAULT 0,
+      purchased_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (telegram_id, building_key)
+    );
+
+    CREATE INDEX IF NOT EXISTS players_balance_idx
+      ON players(balance DESC);
+
+    CREATE TABLE IF NOT EXISTS tap_batches (
+      telegram_id TEXT NOT NULL,
+      request_id TEXT NOT NULL,
+      tap_count INTEGER NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (telegram_id, request_id)
+    );
+  `);
+
+  tapTableReady = Promise.resolve();
+  console.log("Database tables are ready.");
+}
+
 async function ensureTapTable() {
   if (!pool) return;
-
   if (!tapTableReady) {
     tapTableReady = pool.query(`
       CREATE TABLE IF NOT EXISTS tap_batches (
@@ -64,7 +108,6 @@ async function ensureTapTable() {
       throw error;
     });
   }
-
   await tapTableReady;
 }
 
@@ -576,8 +619,19 @@ async function telegramBotLoop() {
   }
 }
 
-app.listen(PORT, () => {
-  console.log(`EMPIRE 3D listening on ${PORT}`);
-});
+async function startServer() {
+  try {
+    await initializeDatabase();
 
-telegramBotLoop();
+    app.listen(PORT, () => {
+      console.log(`EMPIRE 3D listening on ${PORT}`);
+    });
+
+    telegramBotLoop();
+  } catch (error) {
+    console.error("EMPIRE 3D startup failed:", error);
+    process.exit(1);
+  }
+}
+
+startServer();
