@@ -216,6 +216,7 @@ $("tap").addEventListener("click", tap);
 
 let activeTab = "city";
 let viewedCity = null;
+let profileRank = null;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -226,10 +227,8 @@ function escapeHtml(value) {
 async function loadProfileDetails() {
   try {
     const data = await api("/api/profile");
-    const node = $("profile-username");
-    if (node && data.stats?.rank) {
-      node.textContent += " · место в рейтинге: #" + data.stats.rank;
-    }
+    profileRank = data.stats?.rank || null;
+    updateProfile();
   } catch (error) {
     console.warn("Профиль загружен без рейтинга:", error);
   }
@@ -269,7 +268,7 @@ function updateProfile() {
   const totalEarned = Number(state.totalEarned || 0);
   const level = Math.max(1, Math.floor(Math.sqrt(totalEarned / 1000)) + 1);
   $("profile-name").textContent = player.name || "Игрок";
-  $("profile-username").textContent = player.username ? "@" + player.username : "Telegram ID: " + (player.id || "—");
+  $("profile-username").textContent = (player.username ? "@" + player.username : "Telegram ID: " + (player.id || "—")) + (profileRank ? " · место в рейтинге: #" + profileRank : "");
   $("profile-avatar").textContent = (player.name || "И").trim().charAt(0).toUpperCase() || "👤";
   $("profile-balance").textContent = money(state.balance);
   $("profile-income").textContent = money(state.incomePerSecond);
